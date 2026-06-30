@@ -16,6 +16,9 @@
 - [Project Structure](#project-structure)
 - [API Endpoints](#api-endpoints)
 - [Getting Started](#getting-started)
+- [🐞 Real Debugging Scenario — Planted Bug Walkthrough](#-real-debugging-scenario--planted-bug-walkthrough)
+- [🚀 Proposed Roadmap Features](#-proposed-roadmap-features)
+- [📣 Marketing Angle — Before vs After](#-marketing-angle--before-vs-after)
 
 ---
 
@@ -29,7 +32,7 @@
 
 ### 1. 🔬 `DebugProbe.AspNetCore` — v1.6.6
 
-> **NuGet:** [`DebugProbe.AspNetCore`](https://www.nuget.org/packages/DebugProbe.AspNetCore)  
+> **NuGet:** [`DebugProbe.AspNetCore`](https://www.nuget.org/packages/DebugProbe.AspNetCore)
 > **Website:** [debugprobe.dev](https://debugprobe.dev)
 
 The star of this project. DebugProbe is a **zero-proxy HTTP diagnostic middleware** for ASP.NET Core. It intercepts every request and response inside the pipeline and exposes them through a built-in browser dashboard at `/debug`.
@@ -382,6 +385,65 @@ POST /api/payments/process
 
 ---
 
-## 📜 License
+## 🐞 Real Debugging Scenario — Planted Bug Walkthrough
 
-MIT — free to use, fork, and learn from.
+To move this project beyond a feature showcase, the plan is to plant a **real, intentional bug** in ShopApi and use DebugProbe to actually find it — not just demonstrate the tool in isolation.
+
+### The core selling point: Trace Compare
+
+DebugProbe's strongest differentiator is **side-by-side trace comparison** — taking the exact same request from local vs staging (vs production) and instantly showing where the response, headers, or timing diverge. Most debugging tools just dump logs and leave correlation up to you; DebugProbe gives an actual visual diff.
+
+**Demo scenario:**
+
+| Environment | Request | Result |
+|---|---|---|
+| Local | `POST /api/payments/process` | `200 OK` — payment processed |
+| Staging | Same exact request | `500 Internal Server Error` |
+
+The two traces are pulled into the `/debug` compare view, and the divergence (headers, body, timing, or config-driven branch) is visible side by side instead of being inferred from separate log files.
+
+### Candidate bugs to plant
+
+1. **Race condition in order creation** — stock check and stock deduction implemented as two separate, non-atomic calls in `OrderService`, so concurrent requests can oversell stock.
+2. **Staging-only payment failure** — extending the existing `IsStaging` flag behavior in `PaymentsController` into a more realistic failure (e.g. a misconfigured downstream dependency) rather than a hardcoded 500.
+
+### Investigation workflow
+
+1. **Plant the bug** in a real endpoint (not a toy example).
+2. **Capture & inspect** using DebugProbe's existing Outgoing HTTP Capture and Redaction features to see the full request lifecycle.
+3. **Compare & diagnose** using Trace Compare to pinpoint exactly where local and staging diverge.
+
+This becomes the core, recorded demo — and the roadmap features below extend this exact workflow.
+
+---
+
+## 🚀 Proposed Roadmap Features
+
+Three feature ideas for DebugProbe itself, each grounded in an existing pattern from other tools:
+
+### 1. Waterfall / Timeline View
+**Inspired by:** Browser DevTools' Network tab
+
+DebugProbe already captures outgoing `HttpClient` calls, but currently only lists them. A waterfall view would plot them visually against time, so a slow downstream call is obvious at a glance instead of something that has to be calculated manually from timestamps. This makes the existing Outgoing HTTP Capture feature actually usable for performance debugging, not just visibility.
+
+### 2. Auto N+1 / Repeated Call Detector
+**Inspired by:** New Relic / Application Insights duplicate-query flagging
+
+If the same outgoing call fires multiple times within one trace, the dashboard would auto-flag it as a performance smell. This turns DebugProbe from a passive recorder into a tool that proactively points at the bug — a stronger pitch than "look at this data yourself."
+
+### 3. Shareable Trace Links
+**Inspired by:** Postman's shared collections / Sentry's shareable error links
+
+Export a specific trace as a link or JSON snapshot so a teammate can review it without needing access to the same environment. This solves a real collaboration gap — right now debugging is stuck to whoever's machine has the dashboard open.
+
+> **Why these matter:** the waterfall view and N+1 detector shift DebugProbe from *"a recorder of what happened"* to *"a tool that tells you what's wrong"* — the gap between a nice-to-have and something teams actually adopt. Shareable links solve the team-collaboration problem, which matters for traction beyond solo developers.
+
+---
+
+## 📣 Marketing Angle — Before vs After
+
+| Without DebugProbe | With DebugProbe |
+|---|---|
+| Manually scan logs, add breakpoints, guess at timing — minutes to hours to isolate a staging-only failure. | Open `/debug`, compare local vs staging trace, root cause visible side-by-side in seconds. |
+
+A short video or GIF demonstrating this exact contrast on the planted bug above. This is relatable to developers and shows the dashboard's value visually instead of through a feature list — visual proof converts better than text.
